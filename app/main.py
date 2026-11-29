@@ -1,17 +1,23 @@
-"""FastAPI application entrypoint and batch telemetry endpoints."""
+"""FastAPI application entrypoint and batch telemetry / investigation endpoints."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import FastAPI, HTTPException
 
-from app.database import clear_and_insert_frames, get_batch_frames, init_db
-from app.schemas import BatchMetricsResponse, BatchRunResponse, FrameTelemetry
-from app.vision.generator import IMAGE_SIZE, generate_synthetic_batches
-from app.vision.inspector import inspect_frame
+from app.agent.workflow import run_investigation
+from app.database import get_batch_frames, init_db
+from app.schemas import (
+    BatchMetricsResponse,
+    BatchRunResponse,
+    FrameTelemetry,
+    InvestigateRequest,
+    InvestigateResponse,
+)
+from app.vision import run_batch_inspection_pipeline
+from app.vision.generator import IMAGE_SIZE
 
 FRAME_PIXEL_AREA = IMAGE_SIZE * IMAGE_SIZE  # 512 * 512 = 262,144 px
 
@@ -25,7 +31,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Edge Vision Telemetry & Autonomous Root-Cause Agent",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
@@ -33,45 +39,15 @@ app = FastAPI(
 @app.post("/batches/run", response_model=BatchRunResponse)
 def run_batches() -> BatchRunResponse:
     """Generate synthetic surface inspection batches, inspect all frames, and persist telemetry."""
-    frames_metadata = generate_synthetic_batches()
-    telemetry_records: list[dict[str, Any]] = []
-
-    for meta in frames_metadata:
-        inspection = inspect_frame(meta["image_path"])
-        telemetry_records.append(
-            {
-                "frame_id": meta["frame_id"],
-                "batch_id": meta["batch_id"],
-                "image_path": meta["image_path"],
-                "line_speed_mpm": meta["line_speed_mpm"],
-                "roller_temp_c": meta["roller_temp_c"],
-                "defect_count": inspection["defect_count"],
-                "total_defect_area_px": inspection["total_defect_area_px"],
-                "max_defect_length_px": inspection["max_defect_length_px"],
-                "detected_types": inspection["defect_types_detected"],
-                "severity_flag": inspection["severity_flag"],
-                "inference_latency_ms": inspection["inference_latency_ms"],
-            }
-        )
-
-    clear_and_insert_frames(telemetry_records)
-
-    total_frames = len(telemetry_records)
-    batches_processed = len({record["batch_id"] for record in telemetry_records})
-    avg_latency_ms = (
-        round(
-            sum(float(r["inference_latency_ms"]) for r in telemetry_records) / total_frames,
-            3,
-        )
-        if total_frames > 0
-        else 0.0
-    )
-
+    summary = run_batch_inspection_pipeline()
     return BatchRunResponse(
-        batches_processed=batches_processed,
-        total_frames=total_frames,
-        avg_inference_latency_ms=avg_latency_ms,
-        message=f"Processed {total_frames} frames across {batches_processed} batches.",
+        batches_processed=summary["batches_processed"],
+        total_frames=summary["total_frames"],
+        avg_inference_latency_ms=summary["avg_inference_latency_ms"],
+        message=(
+            f"Processed {summary['total_frames']} frames across "
+            f"{summary['batches_processed']} batches."
+        ),
     )
 
 
@@ -124,3 +100,9 @@ def get_batch_metrics(batch_id: str) -> BatchMetricsResponse:
         severity_breakdown=severity_breakdown,
         frames=[FrameTelemetry(**frame) for frame in frames],
     )
+
+
+@app.post("/investigate", response_model=InvestigateResponse)
+def investigate(request: InvestigateRequest) -> InvestigateResponse:
+    """Investigate an anomaly query using the autonomous tool-calling agent (with offline fallback)."""
+    return run_investigation(request.query)
