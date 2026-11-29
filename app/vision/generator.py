@@ -115,18 +115,19 @@ def _draw_pinholes(image: np.ndarray, rng: np.random.Generator) -> None:
             )
 
 
-def generate_synthetic_batches(data_dir: str | Path = settings.DATA_DIR) -> list[dict[str, Any]]:
+def generate_synthetic_batches(data_dir: str | Path | None = None) -> list[dict[str, Any]]:
     """Generate 40 deterministic synthetic grayscale PNG frames across batches B01-B04.
 
     Args:
         data_dir: Root directory under which per-batch frame folders are written.
+            Defaults to settings.DATA_DIR when omitted.
 
     Returns:
         List of metadata dicts containing frame_id, batch_id, image_path,
         line_speed_mpm, and roller_temp_c.
     """
     rng = np.random.default_rng(RANDOM_SEED)
-    root_dir = Path(data_dir)
+    root_dir = Path(data_dir) if data_dir is not None else Path(settings.DATA_DIR)
     frames_metadata: list[dict[str, Any]] = []
 
     for spec in BATCH_SPECS:
