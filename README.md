@@ -228,7 +228,9 @@ Example response (offline fallback / grounded structure):
       "approved_operator_action": "Halt line immediately, recalibrate edge-trim tension, and quarantine the batch."
     }
   },
-  "recommended_action": "Halt line immediately, recalibrate edge-trim tension, and quarantine the batch."
+  "recommended_action": "Halt line immediately, recalibrate edge-trim tension, and quarantine the batch.",
+  "confidence_score": 0.85,
+  "confidence_rationale": "Grounded in batch telemetry, baseline comparison, and SOP rule match (deterministic fallback without live LLM synthesis)."
 }
 ```
 

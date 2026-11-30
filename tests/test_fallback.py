@@ -34,6 +34,10 @@ def test_investigate_fallback_with_empty_api_key(tmp_path: Path, monkeypatch) ->
     assert len(validated.tools_invoked) >= 2
     assert validated.supporting_metrics["get_batch_summary"]["batch_id"] == "B03"
     assert "Halt line immediately" in validated.recommended_action
+    assert 0.0 <= validated.confidence_score <= 1.0
+    assert validated.confidence_score < 1.0
+    assert validated.confidence_score == 0.85
+    assert validated.confidence_rationale.strip()
 
 
 def test_investigate_fallback_with_invalid_api_key(tmp_path: Path, monkeypatch) -> None:
@@ -63,3 +67,7 @@ def test_investigate_fallback_with_invalid_api_key(tmp_path: Path, monkeypatch) 
     assert "fell back" in validated.final_answer.lower()
     assert validated.supporting_metrics["get_batch_summary"]["batch_id"] == "B02"
     assert "Reduce line_speed_mpm by 15%" in validated.recommended_action
+    assert 0.0 <= validated.confidence_score <= 1.0
+    assert validated.confidence_score < 1.0
+    assert validated.confidence_score == 0.85
+    assert validated.confidence_rationale.strip()

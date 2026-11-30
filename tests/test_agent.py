@@ -77,3 +77,6 @@ def test_agent_investigates_b03_edge_tear_spike(tmp_path: Path, monkeypatch) -> 
     assert response.supporting_metrics["get_batch_summary"]["dominant_defect_type"] == "edge_tears"
     assert response.supporting_metrics["get_batch_summary"]["total_defect_count"] == 10
     assert "Halt line immediately" in response.recommended_action
+    assert 0.0 <= response.confidence_score <= 1.0
+    assert response.confidence_score == 1.0
+    assert response.confidence_rationale.strip()

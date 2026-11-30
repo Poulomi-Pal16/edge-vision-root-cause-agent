@@ -79,3 +79,5 @@ class InvestigateResponse(BaseModel):
     tools_invoked: list[ToolCallRecord]
     supporting_metrics: dict[str, Any]
     recommended_action: str
+    confidence_score: float = Field(..., ge=0.0, le=1.0)
+    confidence_rationale: str

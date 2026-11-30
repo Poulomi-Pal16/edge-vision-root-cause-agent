@@ -80,6 +80,55 @@ def _infer_defect_type_from_query(query: str) -> str | None:
     return None
 
 
+def _format_reason_list(items: list[str]) -> str:
+    """Format evidence phrases into a clean English list."""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return f"{', '.join(items[:-1])}, and {items[-1]}"
+
+
+def _compute_confidence(
+    tools_invoked: list[ToolCallRecord],
+    collected_tool_outputs: dict[str, Any],
+    used_live_llm: bool,
+) -> tuple[float, str]:
+    """Compute deterministic evidence-based confidence score (0.0-1.0) and rationale."""
+    invoked_names = {record.tool_name for record in tools_invoked}
+    score = 0.0
+    evidence: list[str] = []
+
+    tool_weights: tuple[tuple[str, float, str], ...] = (
+        ("get_batch_summary", 0.35, "batch telemetry"),
+        ("compare_batches", 0.25, "baseline comparison"),
+        ("lookup_sop_manual", 0.25, "SOP rule match"),
+    )
+    for tool_name, weight, label in tool_weights:
+        output = collected_tool_outputs.get(tool_name)
+        if tool_name in invoked_names and isinstance(output, dict) and output.get("found") is True:
+            score += weight
+            evidence.append(label)
+
+    if used_live_llm:
+        score += 0.15
+        evidence.append("live LLM synthesis")
+
+    confidence_score = round(min(score, 1.0), 2)
+
+    if not evidence:
+        rationale = "No verified telemetry, SOP match, or live LLM synthesis available."
+    elif used_live_llm:
+        rationale = f"Grounded in {_format_reason_list(evidence)}."
+    else:
+        rationale = (
+            f"Grounded in {_format_reason_list(evidence)} "
+            "(deterministic fallback without live LLM synthesis)."
+        )
+
+    return confidence_score, rationale
+
+
 def _run_deterministic_fallback(query: str, reason: str) -> InvestigateResponse:
     """Execute deterministic local investigation when LLM access is unavailable or fails."""
     tools_invoked: list[ToolCallRecord] = []
@@ -172,12 +221,19 @@ def _run_deterministic_fallback(query: str, reason: str) -> InvestigateResponse:
         )
 
     recommended_action = _extract_recommended_action(collected_tool_outputs)
+    confidence_score, confidence_rationale = _compute_confidence(
+        tools_invoked=tools_invoked,
+        collected_tool_outputs=collected_tool_outputs,
+        used_live_llm=False,
+    )
 
     return InvestigateResponse(
         final_answer=" ".join(parts),
         tools_invoked=tools_invoked,
         supporting_metrics=collected_tool_outputs,
         recommended_action=recommended_action,
+        confidence_score=confidence_score,
+        confidence_rationale=confidence_rationale,
     )
 
 
@@ -249,11 +305,19 @@ def run_investigation(query: str) -> InvestigateResponse:
             if not final_text:
                 raise RuntimeError("LLM returned an empty response without tool calls.")
 
+            confidence_score, confidence_rationale = _compute_confidence(
+                tools_invoked=tools_invoked,
+                collected_tool_outputs=collected_tool_outputs,
+                used_live_llm=True,
+            )
+
             return InvestigateResponse(
                 final_answer=final_text,
                 tools_invoked=tools_invoked,
                 supporting_metrics=collected_tool_outputs,
                 recommended_action=_extract_recommended_action(collected_tool_outputs),
+                confidence_score=confidence_score,
+                confidence_rationale=confidence_rationale,
             )
 
         raise RuntimeError(f"Agent exceeded max_iterations ({MAX_ITERATIONS}) without a final answer.")
