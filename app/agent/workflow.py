@@ -201,6 +201,7 @@ def run_investigation(query: str) -> InvestigateResponse:
             system_instruction=SYSTEM_INSTRUCTION,
             tools=[get_batch_summary, compare_batches, lookup_sop_manual],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            thinking_config=types.ThinkingConfig(thinking_budget=0),
             temperature=0.1,
         )
         contents: list[types.Content] = [
