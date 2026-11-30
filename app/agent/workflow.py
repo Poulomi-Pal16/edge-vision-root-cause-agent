@@ -197,13 +197,15 @@ def run_investigation(query: str) -> InvestigateResponse:
             api_key=api_key,
             http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
         )
-        config = types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            tools=[get_batch_summary, compare_batches, lookup_sop_manual],
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-            temperature=0.1,
-        )
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": SYSTEM_INSTRUCTION,
+            "tools": [get_batch_summary, compare_batches, lookup_sop_manual],
+            "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
+            "temperature": 0.1,
+        }
+        if "lite" not in settings.MODEL_NAME.lower():
+            config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        config = types.GenerateContentConfig(**config_kwargs)
         contents: list[types.Content] = [
             types.Content(role="user", parts=[types.Part.from_text(text=query)])
         ]
