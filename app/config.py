@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     """Typed configuration settings for the Edge Vision & Root-Cause Agent service."""
 
     GEMINI_API_KEY: str = ""
-    MODEL_NAME: str = "gemini-2.5-flash"
+    MODEL_NAME: str = "gemini-3.8-flash"
     DB_PATH: str = "data/telemetry.db"
     DATA_DIR: str = "data/frames"
     SOP_PATH: str = "sop_manual.md"

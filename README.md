@@ -12,7 +12,7 @@ Modular, containerised Python 3.11+ microservice that runs deterministic OpenCV 
 - **SQLite Telemetry Persistence (`app/database.py`):**
   - Stores structured per-frame inspection results and simulated line parameters (`line_speed_mpm`, `roller_temp_c`) in `frame_telemetry`.
 - **Autonomous Tool-Calling Root-Cause Agent (`app/agent/`):**
-  - Uses `google-genai` (`gemini-2.5-flash` by default) in an explicit tool-calling loop (`max_iterations=5`) equipped with three deterministic tools (`get_batch_summary`, `compare_batches`, `lookup_sop_manual`).
+  - Uses `google-genai` (`gemini-3.8-flash` by default) in an explicit tool-calling loop (`max_iterations=5`) equipped with three deterministic tools (`get_batch_summary`, `compare_batches`, `lookup_sop_manual`).
   - Enforces strict anti-hallucination grounding and degrades gracefully to deterministic local lookup when `GEMINI_API_KEY` is missing, invalid, or unreachable.
 
 ---
@@ -85,7 +85,7 @@ cp .env.example .env
 
 Environment variables (`app/config.py`):
 - `GEMINI_API_KEY` (default `""`)
-- `MODEL_NAME` (default `"gemini-2.5-flash"`)
+- `MODEL_NAME` (default `"gemini-3.8-flash"`)
 - `DB_PATH` (default `"data/telemetry.db"`)
 - `DATA_DIR` (default `"data/frames"`)
 - `SOP_PATH` (default `"sop_manual.md"`)
